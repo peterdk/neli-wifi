@@ -23,5 +23,7 @@ pub use socket::*;
 
 #[cfg(feature = "async")]
 mod async_socket;
+mod mlo_link;
+
 #[cfg(feature = "async")]
 pub use async_socket::*;

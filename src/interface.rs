@@ -1,6 +1,8 @@
 use crate::attr::{Attrs, Nl80211Attr};
 
+use crate::mlo_link::MloLink;
 use neli::attr::Attribute;
+use neli::consts::genl::Index;
 use neli::err::DeError;
 
 /// A struct representing a wifi interface
@@ -25,6 +27,8 @@ pub struct Interface {
     pub phy: Option<u32>,
     /// Wireless device identifier, used for pseudo-devices that don't have a netdev
     pub device: Option<u64>,
+    /// If device is connected using MultiLinkOperation, this is popuplated with each link info
+    pub mlo_links: Option<Vec<MloLink>>,
 }
 
 impl TryFrom<Attrs<'_, Nl80211Attr>> for Interface {
@@ -57,6 +61,17 @@ impl TryFrom<Attrs<'_, Nl80211Attr>> for Interface {
                 }
                 Nl80211Attr::AttrWiphy => res.phy = Some(attr.get_payload_as()?),
                 Nl80211Attr::AttrWdev => res.device = Some(attr.get_payload_as()?),
+                Nl80211Attr::AttrMloLinks => {
+                    if let Ok(mlo_links_attr) = attr.get_attr_handle::<Index>() {
+                        let mut mlo_links = Vec::<MloLink>::new();
+                        for mlo_link_attr in mlo_links_attr.iter() {
+                            let parsed: MloLink =
+                                mlo_link_attr.get_attr_handle::<Nl80211Attr>()?.try_into()?;
+                            mlo_links.push(parsed)
+                        }
+                        res.mlo_links = Some(mlo_links);
+                    }
+                }
                 _ => (),
             }
         }
@@ -112,6 +127,7 @@ mod test_interface {
             power: Some(u32::from_le_bytes([164, 6, 0, 0])),
             phy: Some(u32::from_le_bytes([0, 0, 0, 0])),
             device: Some(u64::from_le_bytes([1, 0, 0, 0, 0, 0, 0, 0])),
+            mlo_links: None,
         };
 
         assert_eq!(interface, expected_interface)
